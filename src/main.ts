@@ -16,6 +16,7 @@ import {
   PluginSettingTab,
   Setting,
   SettingDefinitionItem,
+  SettingGroupItem,
   TFile,
   TFolder,
   TextFileView,
@@ -347,7 +348,7 @@ class CadSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const shortcutItems: SettingDefinitionItem[] = (
+    const shortcutItems: SettingGroupItem[] = (
       Object.entries(SHORTCUT_LABELS) as [ShortcutAction, string][]
     ).map(([action, label]) => ({
       name: label,
@@ -544,7 +545,7 @@ class CadSettingTab extends PluginSettingTab {
       {
         type: 'group',
         heading: 'Keyboard shortcuts',
-        items: shortcutItems as SettingDefinitionItem[] as import('obsidian').SettingGroupItem[],
+        items: shortcutItems,
       },
       {
         type: 'group',

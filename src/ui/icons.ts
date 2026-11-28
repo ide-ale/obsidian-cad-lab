@@ -83,5 +83,5 @@ export function setToolIcon(button: HTMLButtonElement, id: string, label?: strin
   });
   svg.createSvg('path', { attr: { d: paths[id] ?? paths.SELECT } });
   button.classList.add('cad-icon-button');
-  if (label) button.createEl('span', { text: label });
+  if (label) button.createSpan({ text: label });
 }

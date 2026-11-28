@@ -29,6 +29,17 @@ if (typeof proto.createEl !== 'function') {
     return el;
   };
 }
+if (typeof proto.createSpan !== 'function') {
+  proto.createSpan = function (
+    this: HTMLElement,
+    opts?: { cls?: string | string[]; text?: string },
+  ): HTMLSpanElement {
+    return (this as unknown as { createEl: (t: string, o?: unknown) => HTMLSpanElement }).createEl(
+      'span',
+      opts,
+    );
+  };
+}
 if (typeof proto.createSvg !== 'function') {
   proto.createSvg = function (
     this: Element,
