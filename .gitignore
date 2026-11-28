@@ -37,3 +37,6 @@ Thumbs.db
 .idea/
 tests/*.log
 tests/*.png
+
+# Raw uncompressed screen recordings (compressed copies live in docs/)
+media/

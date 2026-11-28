@@ -13,11 +13,13 @@
 
 ## Preview
 
-![CAD-Lab Workspace](docs/cad-lab-workspace.jpg)
+![CAD-Lab Workspace in Obsidian](./docs/cad-lab-workspace.png)
 
-![CAD-Lab DXF Editing Demo 1](docs/cad-lab-dxf-edit-demo-1.gif)
+### Direct DXF Editing, Polar Tracking & Live Post-Draw Styling
+![CAD-Lab Direct DXF Editing Demo](./docs/cad-lab-demo-1.gif)
 
-![CAD-Lab DXF Editing Demo 2](docs/cad-lab-dxf-edit-demo-2.gif)
+### Full-Screen Blueprint Mode, Dynamic Input HUD & OSNAP
+![CAD-Lab Blueprint & Full-Screen Demo](./docs/cad-lab-demo-2.gif)
 
 ---
 
