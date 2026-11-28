@@ -1,8 +1,8 @@
 {
   "id": "cad-lab",
   "name": "CAD-Lab",
-  "version": "1.0.1",
-  "minAppVersion": "1.5.0",
+  "version": "1.0.2",
+  "minAppVersion": "1.6.6",
   "description": "Vector CAD in millimeters for P&ID and electrical schematics with international standards, BOM, DXF, and vector PDF.",
   "author": "Alessandro Abrami",
   "authorUrl": "https://github.com/ide-ale",

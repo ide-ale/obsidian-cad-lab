@@ -289,11 +289,10 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   className = '',
   text = '',
 ): HTMLElementTagNameMap[K] {
-  const el = parent.ownerDocument.createElement(tag);
-  if (className) el.className = className;
-  if (text) el.textContent = text;
-  parent.append(el);
-  return el;
+  return parent.createEl(tag, {
+    cls: className || undefined,
+    text: text || undefined,
+  });
 }
 
 export function button(
@@ -577,21 +576,20 @@ export class CadEditor {
     modeBadge.className = 'cad-mode-badge';
     if (hasModeActions) {
       modeBadge.setAttribute('aria-haspopup', 'menu');
-      const ns = 'http://www.w3.org/2000/svg';
-      const docEl = this.root.ownerDocument;
-      const caret = docEl.createElementNS(ns, 'svg');
-      caret.setAttribute('viewBox', '0 0 12 12');
-      caret.setAttribute('class', 'cad-badge-caret');
-      caret.setAttribute('aria-hidden', 'true');
-      const path = docEl.createElementNS(ns, 'path');
-      path.setAttribute('d', 'M3 4.5 6 7.5 9 4.5');
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '1.6');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
-      caret.append(path);
-      modeBadge.append(caret);
+      const caret = modeBadge.createSvg('svg', {
+        cls: 'cad-badge-caret',
+        attr: { viewBox: '0 0 12 12', 'aria-hidden': 'true' },
+      });
+      caret.createSvg('path', {
+        attr: {
+          d: 'M3 4.5 6 7.5 9 4.5',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': '1.6',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        },
+      });
 
       if (readOnly) {
         if (host.editDxfInPlace) {
@@ -2392,18 +2390,21 @@ export class CadEditor {
   }
 
   private renderLineSvg(parent: HTMLElement, pattern: number[], width = 58): SVGSVGElement {
-    const svg = parent.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', `0 0 ${width} 14`);
-    svg.setAttribute('class', 'cad-ltype-svg');
-    svg.setAttribute('aria-hidden', 'true');
-    const line = parent.ownerDocument.createElementNS(svg.namespaceURI, 'line');
-    line.setAttribute('x1', '2');
-    line.setAttribute('y1', '7');
-    line.setAttribute('x2', String(width - 2));
-    line.setAttribute('y2', '7');
-    line.setAttribute('stroke', 'currentColor');
-    line.setAttribute('stroke-width', '2.1');
-    line.setAttribute('stroke-linecap', 'round');
+    const svg = parent.createSvg('svg', {
+      cls: 'cad-ltype-svg',
+      attr: { viewBox: `0 0 ${width} 14`, 'aria-hidden': 'true' },
+    });
+    const line = svg.createSvg('line', {
+      attr: {
+        x1: '2',
+        y1: '7',
+        x2: String(width - 2),
+        y2: '7',
+        stroke: 'currentColor',
+        'stroke-width': '2.1',
+        'stroke-linecap': 'round',
+      },
+    });
     if (pattern.length) {
       const dashStr = pattern
         .map((v, idx) => {

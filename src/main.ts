@@ -15,6 +15,7 @@ import {
   Plugin,
   PluginSettingTab,
   Setting,
+  SettingDefinitionItem,
   TFile,
   TFolder,
   TextFileView,
@@ -125,61 +126,109 @@ class CadSettingTab extends PluginSettingTab {
   ) {
     super(app, plugin);
   }
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    new Setting(containerEl)
-      .setName('Canvas theme')
-      .setDesc('Default color scheme for the CAD canvas.')
-      .addDropdown((drop) =>
-        drop
-          .addOptions({
-            adaptive: 'Obsidian Adaptive',
-            dark: 'Technical Dark',
-            light: 'Technical Paper',
-            blueprint: 'Blueprint',
-          })
-          .setValue(this.plugin.settings.theme)
-          .onChange(async (value) => {
-            this.plugin.settings.theme = value as Theme;
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
-    new Setting(containerEl)
-      .setName('Default grid spacing (mm)')
-      .setDesc('Reference grid step in millimeters.')
-      .addText((text) =>
-        text.setValue(String(this.plugin.settings.gridStep ?? 1)).onChange(async (val) => {
-          const n = Number(val);
-          if (Number.isFinite(n) && n >= 0.001 && n <= 1e6) {
-            this.plugin.settings.gridStep = n;
-            await this.plugin.saveData(this.plugin.settings);
-          }
-        }),
-      );
-    new Setting(containerEl)
-      .setName('Apple Pencil loupe delay (ms)')
-      .setDesc('Hold duration before the pen magnifier opens (0 disables).')
-      .addDropdown((drop) =>
-        drop
-          .addOptions({
-            '0': 'Off',
-            '600': '600 ms',
-            '1200': '1200 ms (Recommended)',
-            '1800': '1800 ms',
-            '2500': '2500 ms',
-          })
-          .setValue(String(this.plugin.settings.penLoupeDelayMs ?? 1200))
-          .onChange(async (val) => {
-            this.plugin.settings.penLoupeDelayMs = Number(val);
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
-    const libSetting = new Setting(containerEl).setName('Library folder');
+
+  getControlValue(key: string): unknown {
+    const s = this.plugin.settings;
+    const bindings = sanitizeInputBindings(s.inputBindings);
+    switch (key) {
+      case 'theme':
+        return s.theme;
+      case 'gridStep':
+        return String(s.gridStep ?? 1);
+      case 'penLoupeDelayMs':
+        return String(s.penLoupeDelayMs ?? 1200);
+      case 'postDrawMeasureTab':
+        return s.postDrawMeasureTab ?? false;
+      case 'defaultLabelAnchor':
+        return s.defaultLabelAnchor ?? 'default';
+      case 'defaultTextHeight':
+        return String(s.defaultTextHeight ?? 3);
+      case 'defaultLabelOrientation':
+        return s.defaultLabelOrientation ?? 'horizontal';
+      case 'dynamicPortConnectors':
+        return s.dynamicPortConnectors ?? false;
+      case 'connectorRoutingMode':
+        return s.connectorRoutingMode ?? 'straight_to_polyline';
+      case 'ribbonDock':
+        return s.ribbonDock ?? 'left';
+      case 'panelDock':
+        return s.panelDock ?? 'right';
+      case 'mouseRightClick':
+        return bindings.mouse.rightClick;
+      case 'mouseMiddleClick':
+        return bindings.mouse.middleClick;
+      case 'mouseWheelMode':
+        return bindings.mouse.wheelMode;
+      case 'mouseInvertWheelZoom':
+        return bindings.mouse.invertWheelZoom;
+      default:
+        return undefined;
+    }
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const s = this.plugin.settings;
+    const bindings = sanitizeInputBindings(s.inputBindings);
+    s.inputBindings = bindings;
+    switch (key) {
+      case 'theme':
+        s.theme = value as Theme;
+        break;
+      case 'gridStep': {
+        const n = Number(value);
+        if (Number.isFinite(n) && n >= 0.001 && n <= 1e6) s.gridStep = n;
+        break;
+      }
+      case 'penLoupeDelayMs':
+        s.penLoupeDelayMs = Number(value);
+        break;
+      case 'postDrawMeasureTab':
+        s.postDrawMeasureTab = Boolean(value);
+        break;
+      case 'defaultLabelAnchor':
+        s.defaultLabelAnchor = value as LabelAnchor;
+        break;
+      case 'defaultTextHeight': {
+        const n = Number(value);
+        if (Number.isFinite(n) && n > 0.2) s.defaultTextHeight = n;
+        break;
+      }
+      case 'defaultLabelOrientation':
+        s.defaultLabelOrientation = value as LabelOrientation;
+        break;
+      case 'dynamicPortConnectors':
+        s.dynamicPortConnectors = Boolean(value);
+        break;
+      case 'connectorRoutingMode':
+        s.connectorRoutingMode = value as ConnectorRoutingMode;
+        break;
+      case 'ribbonDock':
+        s.ribbonDock = value as 'left' | 'right' | 'top' | 'bottom';
+        break;
+      case 'panelDock':
+        s.panelDock = value as 'right' | 'left' | 'top' | 'bottom' | 'floating';
+        break;
+      case 'mouseRightClick':
+        bindings.mouse.rightClick = value as RightClickMode;
+        break;
+      case 'mouseMiddleClick':
+        bindings.mouse.middleClick = value as MiddleClickMode;
+        break;
+      case 'mouseWheelMode':
+        bindings.mouse.wheelMode = value as WheelMode;
+        break;
+      case 'mouseInvertWheelZoom':
+        bindings.mouse.invertWheelZoom = Boolean(value);
+        break;
+    }
+    await this.plugin.saveData(s);
+  }
+
+  private bindLibraryFolderSetting(setting: Setting): void {
     const updateLibDesc = (): void => {
       const target = normalizePath(this.plugin.settings.libraryFolder || 'CAD Libraries');
       const exists = this.app.vault.getAbstractFileByPath(target) instanceof TFolder;
-      libSetting.setDesc(
+      setting.setDesc(
         exists
           ? `Vault folder: "${target}" (active in vault). Save & share .cad-library.json files here.`
           : `Vault folder: "${target}" (not created yet — click "Create folder" or pick an existing folder).`,
@@ -187,7 +236,7 @@ class CadSettingTab extends PluginSettingTab {
     };
     updateLibDesc();
     let libInputEl: HTMLInputElement | undefined;
-    libSetting
+    setting
       .addText((text) => {
         libInputEl = text.inputEl;
         text
@@ -233,197 +282,35 @@ class CadSettingTab extends PluginSettingTab {
             new Notice(`Folder created in vault: ${target}`);
           }),
       );
-    new Setting(containerEl)
-      .setName('Post-draw measurement input tab')
-      .setDesc(
-        'Show an exact length/angle/radius adjustment tab immediately after drawing a line or shape (also toggleable from the bottom bar).',
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.postDrawMeasureTab ?? false).onChange(async (val) => {
-          this.plugin.settings.postDrawMeasureTab = val;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-      );
+  }
 
-    new Setting(containerEl).setName('Symbol label defaults').setHeading();
-    new Setting(containerEl)
-      .setName('Default label position around symbol')
-      .setDesc('Default anchor where block tags like XV-1 or P-1 appear relative to new symbols.')
-      .addDropdown((drop) =>
-        drop
-          .addOptions({
-            default: 'Default (Right / Top)',
-            center: 'Center',
-            top: 'Top side',
-            bottom: 'Bottom side',
-            left: 'Left side',
-            right: 'Right side',
-            'top-left': 'Top-Left corner',
-            'top-right': 'Top-Right corner',
-            'bottom-left': 'Bottom-Left corner',
-            'bottom-right': 'Bottom-Right corner',
-          })
-          .setValue(this.plugin.settings.defaultLabelAnchor ?? 'default')
-          .onChange(async (val) => {
-            this.plugin.settings.defaultLabelAnchor = val as LabelAnchor;
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
-    new Setting(containerEl).setName('Default label text height (mm)').addText((text) =>
-      text.setValue(String(this.plugin.settings.defaultTextHeight ?? 3)).onChange(async (val) => {
-        const n = Number(val);
-        if (Number.isFinite(n) && n > 0.2) {
-          this.plugin.settings.defaultTextHeight = n;
-          await this.plugin.saveData(this.plugin.settings);
-        }
-      }),
-    );
-    new Setting(containerEl).setName('Default label orientation').addDropdown((drop) =>
-      drop
-        .addOptions({
-          horizontal: 'Horizontal (0°)',
-          vertical: 'Vertical (90°)',
-          follow: 'Follow block rotation',
-        })
-        .setValue(this.plugin.settings.defaultLabelOrientation ?? 'horizontal')
-        .onChange(async (val) => {
-          this.plugin.settings.defaultLabelOrientation = val as LabelOrientation;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-
-    new Setting(containerEl).setName('Dynamic port connectors').setHeading();
-    new Setting(containerEl)
-      .setName('Enable dynamic port connectors by default')
-      .setDesc(
-        'When active, lines & polylines snapped to symbol ports follow moved/rotated symbols.',
-      )
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.dynamicPortConnectors ?? false)
-          .onChange(async (val) => {
-            this.plugin.settings.dynamicPortConnectors = val;
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
-    new Setting(containerEl)
-      .setName('Connector behavior on symbol move')
-      .setDesc(
-        'Choose whether straight attached lines convert into orthogonal polylines or stay straight.',
-      )
-      .addDropdown((drop) =>
-        drop
-          .addOptions({
-            straight_to_polyline: 'Convert to orthogonal Polyline when diagonal',
-            keep_original: 'Keep original Line stretched to port',
-          })
-          .setValue(this.plugin.settings.connectorRoutingMode ?? 'straight_to_polyline')
-          .onChange(async (val) => {
-            this.plugin.settings.connectorRoutingMode = val as ConnectorRoutingMode;
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
-
-    new Setting(containerEl).setName('Workspace panel docking').setHeading();
-    new Setting(containerEl).setName('Tools ribbon position').addDropdown((drop) =>
-      drop
-        .addOptions({ left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' })
-        .setValue(this.plugin.settings.ribbonDock ?? 'left')
-        .onChange(async (val) => {
-          this.plugin.settings.ribbonDock = val as 'left' | 'right' | 'top' | 'bottom';
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-    new Setting(containerEl).setName('Inspector panel position').addDropdown((drop) =>
-      drop
-        .addOptions({
-          right: 'Right',
-          left: 'Left',
-          top: 'Top',
-          bottom: 'Bottom',
-          floating: 'Floating (Collapsible)',
-        })
-        .setValue(this.plugin.settings.panelDock ?? 'right')
-        .onChange(async (val) => {
-          this.plugin.settings.panelDock = val as 'right' | 'left' | 'top' | 'bottom' | 'floating';
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-
+  private bindShortcutSetting(setting: Setting, action: ShortcutAction): void {
     const bindings = sanitizeInputBindings(this.plugin.settings.inputBindings);
     this.plugin.settings.inputBindings = bindings;
-
-    new Setting(containerEl).setName('Mouse and wheel controls').setHeading();
-    new Setting(containerEl).setName('Right-click behavior').addDropdown((drop) =>
-      drop
-        .addOptions({
-          pan_or_finish: 'Right-drag pan / click finish (CAD Default)',
-          repeat_last: 'Click repeats last command / finishes',
-          context_menu: 'Show selection actions / cycle grips',
-        })
-        .setValue(bindings.mouse.rightClick)
-        .onChange(async (val) => {
-          bindings.mouse.rightClick = val as RightClickMode;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-    new Setting(containerEl).setName('Middle-button behavior').addDropdown((drop) =>
-      drop
-        .addOptions({
-          pan: 'Pan canvas (CAD Default)',
-          zoom_extents: 'Zoom Extents (Fit Drawing)',
-          finish: 'Finish active command',
-        })
-        .setValue(bindings.mouse.middleClick)
-        .onChange(async (val) => {
-          bindings.mouse.middleClick = val as MiddleClickMode;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-    new Setting(containerEl).setName('Mouse wheel mode').addDropdown((drop) =>
-      drop
-        .addOptions({
-          zoom: 'Zoom at cursor (CAD Default)',
-          pan_vertical: 'Scroll / pan canvas',
-        })
-        .setValue(bindings.mouse.wheelMode)
-        .onChange(async (val) => {
-          bindings.mouse.wheelMode = val as WheelMode;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-    );
-    new Setting(containerEl).setName('Invert mouse wheel zoom').addToggle((toggle) =>
-      toggle.setValue(bindings.mouse.invertWheelZoom).onChange(async (val) => {
-        bindings.mouse.invertWheelZoom = val;
-        await this.plugin.saveData(this.plugin.settings);
-      }),
-    );
-
-    new Setting(containerEl).setName('Keyboard shortcuts').setHeading();
-    for (const [action, label] of Object.entries(SHORTCUT_LABELS) as [ShortcutAction, string][]) {
-      new Setting(containerEl).setName(label).addText((text) => {
-        text.setValue(bindings.shortcuts[action] ?? '').setPlaceholder('Press key (e.g. F3)');
-        text.inputEl.addEventListener('keydown', (ev) => {
-          if (['Tab', 'Escape'].includes(ev.key)) return;
-          ev.preventDefault();
-          if (ev.key === 'Backspace' || ev.key === 'Delete') {
-            text.setValue('');
-            delete bindings.shortcuts[action];
-          } else {
-            const combo = normalizeKeyCombo(ev);
-            if (combo) {
-              text.setValue(combo);
-              bindings.shortcuts[action] = combo;
-            }
+    setting.addText((text) => {
+      text.setValue(bindings.shortcuts[action] ?? '').setPlaceholder('Press key (e.g. F3)');
+      text.inputEl.addEventListener('keydown', (ev) => {
+        if (['Tab', 'Escape'].includes(ev.key)) return;
+        ev.preventDefault();
+        if (ev.key === 'Backspace' || ev.key === 'Delete') {
+          text.setValue('');
+          delete bindings.shortcuts[action];
+        } else {
+          const combo = normalizeKeyCombo(ev);
+          if (combo) {
+            text.setValue(combo);
+            bindings.shortcuts[action] = combo;
           }
-          void this.plugin.saveData(this.plugin.settings);
-        });
+        }
+        void this.plugin.saveData(this.plugin.settings);
       });
-    }
+    });
+  }
 
-    new Setting(containerEl).setName('Custom command abbreviations').setHeading();
-    new Setting(containerEl)
-      .setName('Alias mappings')
+  private bindAliasesSetting(setting: Setting): void {
+    const bindings = sanitizeInputBindings(this.plugin.settings.inputBindings);
+    this.plugin.settings.inputBindings = bindings;
+    setting
       .setDesc('One per line: ALIAS=COMMAND (e.g. LN=LINE, OF=OFFSET, SC=SCALE, MA=MATCHPROP).')
       .addTextArea((area) => {
         area.inputEl.rows = 4;
@@ -447,14 +334,431 @@ class CadSettingTab extends PluginSettingTab {
             await this.plugin.saveData(this.plugin.settings);
           });
       });
+  }
 
-    new Setting(containerEl).setName('Reset shortcuts & mouse defaults').addButton((btn) =>
+  private bindResetSetting(setting: Setting, onReset: () => void): void {
+    setting.addButton((btn) =>
       btn.setButtonText('Reset defaults').onClick(async () => {
         this.plugin.settings.inputBindings = defaultInputBindings();
         await this.plugin.saveData(this.plugin.settings);
-        this.display();
+        onReset();
       }),
     );
+  }
+
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const shortcutItems: SettingDefinitionItem[] = (
+      Object.entries(SHORTCUT_LABELS) as [ShortcutAction, string][]
+    ).map(([action, label]) => ({
+      name: label,
+      render: (setting) => this.bindShortcutSetting(setting, action),
+    }));
+
+    return [
+      {
+        type: 'group',
+        items: [
+          {
+            name: 'Canvas theme',
+            desc: 'Default color scheme for the CAD canvas.',
+            control: {
+              type: 'dropdown',
+              key: 'theme',
+              options: {
+                adaptive: 'Obsidian Adaptive',
+                dark: 'Technical Dark',
+                light: 'Technical Paper',
+                blueprint: 'Blueprint',
+              },
+            },
+          },
+          {
+            name: 'Default grid spacing (mm)',
+            desc: 'Reference grid step in millimeters.',
+            control: { type: 'text', key: 'gridStep', placeholder: '1' },
+          },
+          {
+            name: 'Apple Pencil loupe delay (ms)',
+            desc: 'Hold duration before the pen magnifier opens (0 disables).',
+            control: {
+              type: 'dropdown',
+              key: 'penLoupeDelayMs',
+              options: {
+                '0': 'Off',
+                '600': '600 ms',
+                '1200': '1200 ms (Recommended)',
+                '1800': '1800 ms',
+                '2500': '2500 ms',
+              },
+            },
+          },
+          {
+            name: 'Library folder',
+            render: (setting) => this.bindLibraryFolderSetting(setting),
+          },
+          {
+            name: 'Post-draw measurement input tab',
+            desc: 'Show an exact length/angle/radius adjustment tab immediately after drawing a line or shape (also toggleable from the bottom bar).',
+            control: { type: 'toggle', key: 'postDrawMeasureTab' },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Symbol label defaults',
+        items: [
+          {
+            name: 'Default label position around symbol',
+            desc: 'Default anchor where block tags like XV-1 or P-1 appear relative to new symbols.',
+            control: {
+              type: 'dropdown',
+              key: 'defaultLabelAnchor',
+              options: {
+                default: 'Default (Right / Top)',
+                center: 'Center',
+                top: 'Top side',
+                bottom: 'Bottom side',
+                left: 'Left side',
+                right: 'Right side',
+                'top-left': 'Top-Left corner',
+                'top-right': 'Top-Right corner',
+                'bottom-left': 'Bottom-Left corner',
+                'bottom-right': 'Bottom-Right corner',
+              },
+            },
+          },
+          {
+            name: 'Default label text height (mm)',
+            control: { type: 'text', key: 'defaultTextHeight', placeholder: '3' },
+          },
+          {
+            name: 'Default label orientation',
+            control: {
+              type: 'dropdown',
+              key: 'defaultLabelOrientation',
+              options: {
+                horizontal: 'Horizontal (0°)',
+                vertical: 'Vertical (90°)',
+                follow: 'Follow block rotation',
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Dynamic port connectors',
+        items: [
+          {
+            name: 'Enable dynamic port connectors by default',
+            desc: 'When active, lines & polylines snapped to symbol ports follow moved/rotated symbols.',
+            control: { type: 'toggle', key: 'dynamicPortConnectors' },
+          },
+          {
+            name: 'Connector behavior on symbol move',
+            desc: 'Choose whether straight attached lines convert into orthogonal polylines or stay straight.',
+            control: {
+              type: 'dropdown',
+              key: 'connectorRoutingMode',
+              options: {
+                straight_to_polyline: 'Convert to orthogonal Polyline when diagonal',
+                keep_original: 'Keep original Line stretched to port',
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Workspace panel docking',
+        items: [
+          {
+            name: 'Tools ribbon position',
+            control: {
+              type: 'dropdown',
+              key: 'ribbonDock',
+              options: { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' },
+            },
+          },
+          {
+            name: 'Inspector panel position',
+            control: {
+              type: 'dropdown',
+              key: 'panelDock',
+              options: {
+                right: 'Right',
+                left: 'Left',
+                top: 'Top',
+                bottom: 'Bottom',
+                floating: 'Floating (Collapsible)',
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Mouse and wheel controls',
+        items: [
+          {
+            name: 'Right-click behavior',
+            control: {
+              type: 'dropdown',
+              key: 'mouseRightClick',
+              options: {
+                pan_or_finish: 'Right-drag pan / click finish (CAD Default)',
+                repeat_last: 'Click repeats last command / finishes',
+                context_menu: 'Show selection actions / cycle grips',
+              },
+            },
+          },
+          {
+            name: 'Middle-button behavior',
+            control: {
+              type: 'dropdown',
+              key: 'mouseMiddleClick',
+              options: {
+                pan: 'Pan canvas (CAD Default)',
+                zoom_extents: 'Zoom Extents (Fit Drawing)',
+                finish: 'Finish active command',
+              },
+            },
+          },
+          {
+            name: 'Mouse wheel mode',
+            control: {
+              type: 'dropdown',
+              key: 'mouseWheelMode',
+              options: {
+                zoom: 'Zoom at cursor (CAD Default)',
+                pan_vertical: 'Scroll / pan canvas',
+              },
+            },
+          },
+          {
+            name: 'Invert mouse wheel zoom',
+            control: { type: 'toggle', key: 'mouseInvertWheelZoom' },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Keyboard shortcuts',
+        items: shortcutItems as SettingDefinitionItem[] as import('obsidian').SettingGroupItem[],
+      },
+      {
+        type: 'group',
+        heading: 'Custom command abbreviations',
+        items: [
+          {
+            name: 'Alias mappings',
+            render: (setting) => this.bindAliasesSetting(setting),
+          },
+          {
+            name: 'Reset shortcuts & mouse defaults',
+            render: (setting) =>
+              this.bindResetSetting(setting, () => {
+                (this as unknown as { update?: () => void }).update?.();
+              }),
+          },
+        ],
+      },
+    ];
+  }
+
+  private renderLegacySettings(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    new Setting(containerEl)
+      .setName('Canvas theme')
+      .setDesc('Default color scheme for the CAD canvas.')
+      .addDropdown((drop) =>
+        drop
+          .addOptions({
+            adaptive: 'Obsidian Adaptive',
+            dark: 'Technical Dark',
+            light: 'Technical Paper',
+            blueprint: 'Blueprint',
+          })
+          .setValue(this.plugin.settings.theme)
+          .onChange((v) => this.setControlValue('theme', v)),
+      );
+    new Setting(containerEl)
+      .setName('Default grid spacing (mm)')
+      .setDesc('Reference grid step in millimeters.')
+      .addText((text) =>
+        text
+          .setValue(String(this.plugin.settings.gridStep ?? 1))
+          .onChange((v) => this.setControlValue('gridStep', v)),
+      );
+    new Setting(containerEl)
+      .setName('Apple Pencil loupe delay (ms)')
+      .setDesc('Hold duration before the pen magnifier opens (0 disables).')
+      .addDropdown((drop) =>
+        drop
+          .addOptions({
+            '0': 'Off',
+            '600': '600 ms',
+            '1200': '1200 ms (Recommended)',
+            '1800': '1800 ms',
+            '2500': '2500 ms',
+          })
+          .setValue(String(this.plugin.settings.penLoupeDelayMs ?? 1200))
+          .onChange((v) => this.setControlValue('penLoupeDelayMs', v)),
+      );
+    this.bindLibraryFolderSetting(new Setting(containerEl).setName('Library folder'));
+    new Setting(containerEl)
+      .setName('Post-draw measurement input tab')
+      .setDesc(
+        'Show an exact length/angle/radius adjustment tab immediately after drawing a line or shape (also toggleable from the bottom bar).',
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.postDrawMeasureTab ?? false)
+          .onChange((v) => this.setControlValue('postDrawMeasureTab', v)),
+      );
+
+    new Setting(containerEl).setName('Symbol label defaults').setHeading();
+    new Setting(containerEl)
+      .setName('Default label position around symbol')
+      .setDesc('Default anchor where block tags like XV-1 or P-1 appear relative to new symbols.')
+      .addDropdown((drop) =>
+        drop
+          .addOptions({
+            default: 'Default (Right / Top)',
+            center: 'Center',
+            top: 'Top side',
+            bottom: 'Bottom side',
+            left: 'Left side',
+            right: 'Right side',
+            'top-left': 'Top-Left corner',
+            'top-right': 'Top-Right corner',
+            'bottom-left': 'Bottom-Left corner',
+            'bottom-right': 'Bottom-Right corner',
+          })
+          .setValue(this.plugin.settings.defaultLabelAnchor ?? 'default')
+          .onChange((v) => this.setControlValue('defaultLabelAnchor', v)),
+      );
+    new Setting(containerEl)
+      .setName('Default label text height (mm)')
+      .addText((text) =>
+        text
+          .setValue(String(this.plugin.settings.defaultTextHeight ?? 3))
+          .onChange((v) => this.setControlValue('defaultTextHeight', v)),
+      );
+    new Setting(containerEl).setName('Default label orientation').addDropdown((drop) =>
+      drop
+        .addOptions({
+          horizontal: 'Horizontal (0°)',
+          vertical: 'Vertical (90°)',
+          follow: 'Follow block rotation',
+        })
+        .setValue(this.plugin.settings.defaultLabelOrientation ?? 'horizontal')
+        .onChange((v) => this.setControlValue('defaultLabelOrientation', v)),
+    );
+
+    new Setting(containerEl).setName('Dynamic port connectors').setHeading();
+    new Setting(containerEl)
+      .setName('Enable dynamic port connectors by default')
+      .setDesc(
+        'When active, lines & polylines snapped to symbol ports follow moved/rotated symbols.',
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.dynamicPortConnectors ?? false)
+          .onChange((v) => this.setControlValue('dynamicPortConnectors', v)),
+      );
+    new Setting(containerEl)
+      .setName('Connector behavior on symbol move')
+      .setDesc(
+        'Choose whether straight attached lines convert into orthogonal polylines or stay straight.',
+      )
+      .addDropdown((drop) =>
+        drop
+          .addOptions({
+            straight_to_polyline: 'Convert to orthogonal Polyline when diagonal',
+            keep_original: 'Keep original Line stretched to port',
+          })
+          .setValue(this.plugin.settings.connectorRoutingMode ?? 'straight_to_polyline')
+          .onChange((v) => this.setControlValue('connectorRoutingMode', v)),
+      );
+
+    new Setting(containerEl).setName('Workspace panel docking').setHeading();
+    new Setting(containerEl).setName('Tools ribbon position').addDropdown((drop) =>
+      drop
+        .addOptions({ left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' })
+        .setValue(this.plugin.settings.ribbonDock ?? 'left')
+        .onChange((v) => this.setControlValue('ribbonDock', v)),
+    );
+    new Setting(containerEl).setName('Inspector panel position').addDropdown((drop) =>
+      drop
+        .addOptions({
+          right: 'Right',
+          left: 'Left',
+          top: 'Top',
+          bottom: 'Bottom',
+          floating: 'Floating (Collapsible)',
+        })
+        .setValue(this.plugin.settings.panelDock ?? 'right')
+        .onChange((v) => this.setControlValue('panelDock', v)),
+    );
+
+    const bindings = sanitizeInputBindings(this.plugin.settings.inputBindings);
+    this.plugin.settings.inputBindings = bindings;
+
+    new Setting(containerEl).setName('Mouse and wheel controls').setHeading();
+    new Setting(containerEl).setName('Right-click behavior').addDropdown((drop) =>
+      drop
+        .addOptions({
+          pan_or_finish: 'Right-drag pan / click finish (CAD Default)',
+          repeat_last: 'Click repeats last command / finishes',
+          context_menu: 'Show selection actions / cycle grips',
+        })
+        .setValue(bindings.mouse.rightClick)
+        .onChange((v) => this.setControlValue('mouseRightClick', v)),
+    );
+    new Setting(containerEl).setName('Middle-button behavior').addDropdown((drop) =>
+      drop
+        .addOptions({
+          pan: 'Pan canvas (CAD Default)',
+          zoom_extents: 'Zoom Extents (Fit Drawing)',
+          finish: 'Finish active command',
+        })
+        .setValue(bindings.mouse.middleClick)
+        .onChange((v) => this.setControlValue('mouseMiddleClick', v)),
+    );
+    new Setting(containerEl).setName('Mouse wheel mode').addDropdown((drop) =>
+      drop
+        .addOptions({
+          zoom: 'Zoom at cursor (CAD Default)',
+          pan_vertical: 'Scroll / pan canvas',
+        })
+        .setValue(bindings.mouse.wheelMode)
+        .onChange((v) => this.setControlValue('mouseWheelMode', v)),
+    );
+    new Setting(containerEl)
+      .setName('Invert mouse wheel zoom')
+      .addToggle((toggle) =>
+        toggle
+          .setValue(bindings.mouse.invertWheelZoom)
+          .onChange((v) => this.setControlValue('mouseInvertWheelZoom', v)),
+      );
+
+    new Setting(containerEl).setName('Keyboard shortcuts').setHeading();
+    for (const [action, label] of Object.entries(SHORTCUT_LABELS) as [ShortcutAction, string][]) {
+      this.bindShortcutSetting(new Setting(containerEl).setName(label), action);
+    }
+
+    new Setting(containerEl).setName('Custom command abbreviations').setHeading();
+    this.bindAliasesSetting(new Setting(containerEl).setName('Alias mappings'));
+    this.bindResetSetting(
+      new Setting(containerEl).setName('Reset shortcuts & mouse defaults'),
+      () => this.renderLegacySettings(),
+    );
+  }
+
+  display(): void {
+    this.renderLegacySettings();
   }
 }
 class CadEmbed extends MarkdownRenderChild {
@@ -737,7 +1041,29 @@ export class CadView extends TextFileView {
     if (confirmed === 'direct') activate();
     else if (confirmed === 'convert') await this.plugin.convert(drawing, this.file, this.leaf);
   }
+  async onLoadFile(file: TFile): Promise<void> {
+    if (!this.readOnly && !this.plugin.isCadFile(file)) {
+      const raw = await this.app.vault.cachedRead(file);
+      if (!this.plugin.isCadFile(file, raw)) {
+        this.invalid = true;
+        this.editor?.dispose();
+        this.editor = undefined;
+        this.contentEl.replaceChildren();
+        await this.plugin.openAsMarkdown(this.leaf, file.path);
+        return;
+      }
+    }
+    await super.onLoadFile(file);
+  }
   setViewData(data: string, clear: boolean): void {
+    if (!this.readOnly && this.file && !this.plugin.isCadFile(this.file, data)) {
+      this.invalid = true;
+      this.editor?.dispose();
+      this.editor = undefined;
+      this.contentEl.replaceChildren();
+      void this.plugin.openAsMarkdown(this.leaf, this.file.path);
+      return;
+    }
     if (!clear && this.editor && data === this.getViewData()) {
       this.source = data;
       return;
@@ -851,6 +1177,7 @@ export class CadView extends TextFileView {
   }
   async save(clear?: boolean): Promise<void> {
     if (!this.isEditableMode || this.invalid) return;
+    if (!this.readOnly && this.file && !this.plugin.isCadFile(this.file, this.source)) return;
     await super.save(clear);
   }
   clear(): void {
@@ -892,10 +1219,16 @@ export default class CadPlugin extends Plugin {
 
   async refreshSharedLibraries(): Promise<void> {
     const folder = normalizePath(this.settings.libraryFolder || 'CAD Libraries');
-    const prefix = `${folder}/`;
-    const libs = this.app.vault
-      .getFiles()
-      .filter((f) => f.path.startsWith(prefix) && f.name.endsWith('.cad-library.json'));
+    const libs: TFile[] = [];
+    const walk = (dir: TFolder): void => {
+      for (const child of dir.children) {
+        if (child instanceof TFolder) walk(child);
+        else if (child instanceof TFile && child.name.endsWith('.cad-library.json'))
+          libs.push(child);
+      }
+    };
+    const rootFolder = this.app.vault.getAbstractFileByPath(folder);
+    if (rootFolder instanceof TFolder) walk(rootFolder);
     const collected = new Map<string, Block>();
     for (const file of libs) {
       try {
@@ -1062,14 +1395,14 @@ export default class CadPlugin extends Plugin {
       name: 'Open drawing in CAD view',
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || !this.isCad(file)) return false;
+        if (!file || !this.isCadFile(file)) return false;
         if (!checking) void this.openCad(file);
         return true;
       },
     });
     this.registerEvent(
       this.app.workspace.on('file-menu', (menu, file, _source, leaf) => {
-        if (!(file instanceof TFile) || !this.isCad(file)) return;
+        if (!(file instanceof TFile) || !this.isCadFile(file)) return;
         const targetLeaf = leaf ?? this.app.workspace.getMostRecentLeaf();
         if (targetLeaf?.view instanceof CadView) return;
         menu.addItem((item) =>
@@ -1086,7 +1419,7 @@ export default class CadPlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on('editor-menu', (menu, _ed, info) => {
         const file = info.file;
-        if (!file || !this.isCad(file)) return;
+        if (!file || !this.isCadFile(file)) return;
         const leaf =
           info instanceof MarkdownView ? info.leaf : this.app.workspace.getMostRecentLeaf();
         menu.addItem((item) =>
@@ -1160,7 +1493,7 @@ export default class CadPlugin extends Plugin {
     );
     this.registerEvent(
       this.app.metadataCache.on('changed', (file) => {
-        if (this.isCad(file)) this.scheduleRoute();
+        if (this.isCadFile(file)) this.scheduleRoute();
       }),
     );
     this.app.workspace.onLayoutReady(() => {
@@ -1184,7 +1517,7 @@ export default class CadPlugin extends Plugin {
     try {
       this.registerMarkdownCodeBlockProcessor('cad-data', (source, el, ctx) => {
         const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
-        if (file instanceof TFile && this.isCad(file)) {
+        if (file instanceof TFile && this.isCadFile(file)) {
           ctx.addChild(new CadEmbed(el, this, file));
         } else {
           try {
@@ -1205,13 +1538,30 @@ export default class CadPlugin extends Plugin {
       if (this.routingTimer !== undefined) window.clearTimeout(this.routingTimer);
     });
   }
-  private isCad(file: TFile): boolean {
+  isCadFile(file: TFile, content?: string): boolean {
+    if (file.name.toLowerCase().endsWith('.cad.md')) return true;
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    return (
-      file.name.toLowerCase().endsWith('.cad.md') ||
-      fm?.['obsidian-cad'] === true ||
-      fm?.['cad-lab'] === true
-    );
+    if (fm?.['obsidian-cad'] === true || fm?.['cad-lab'] === true) return true;
+    if (content !== undefined) {
+      if (/^---\r?\n[\s\S]*?(?:cad-lab|obsidian-cad)\s*:\s*true\b[\s\S]*?\r?\n---/m.test(content)) {
+        return true;
+      }
+      if (/^```cad-data\s*$/m.test(content)) return true;
+    }
+    return false;
+  }
+  async openAsMarkdown(leaf: WorkspaceLeaf, filePath: string, active = true): Promise<void> {
+    if (this.switching.has(leaf) || this.unloading) return;
+    this.switching.add(leaf);
+    try {
+      await leaf.setViewState({
+        type: 'markdown',
+        state: { file: filePath },
+        active,
+      });
+    } finally {
+      this.switching.delete(leaf);
+    }
   }
   private scheduleRoute(): void {
     if (this.unloading) return;
@@ -1220,7 +1570,15 @@ export default class CadPlugin extends Plugin {
       this.routingTimer = undefined;
       this.app.workspace.iterateAllLeaves((leaf) => {
         const view = leaf.view;
-        if (!(view instanceof MarkdownView) || !view.file || !this.isCad(view.file)) return;
+        if (view instanceof CadView && !view.readOnly && view.file && !this.isCadFile(view.file)) {
+          if (!this.switching.has(leaf)) {
+            void this.openAsMarkdown(leaf, view.file.path, false).catch(
+              (e) => new Notice(message(e)),
+            );
+          }
+          return;
+        }
+        if (!(view instanceof MarkdownView) || !view.file || !this.isCadFile(view.file)) return;
         if (this.markdownOverride.get(leaf) === view.file.path || this.switching.has(leaf)) return;
         void this.openCad(view.file, leaf, false).catch((e) => new Notice(message(e)));
       });
@@ -1521,7 +1879,7 @@ export default class CadPlugin extends Plugin {
       (choice === 'open-existing' || choice === 'open-existing-trash') &&
       existing instanceof TFile
     ) {
-      if (choice === 'open-existing-trash' && file) await this.app.vault.trash(file, false);
+      if (choice === 'open-existing-trash' && file) await this.app.fileManager.trashFile(file);
       await this.openCad(existing, targetLeaf);
       return;
     }
@@ -1535,7 +1893,7 @@ export default class CadPlugin extends Plugin {
       const path = existing instanceof TFile ? await this.uniquePath(counterpart) : counterpart;
       targetFile = await this.app.vault.create(path, mdContent);
     }
-    if (choice === 'trash-dxf' && file) await this.app.vault.trash(file, false);
+    if (choice === 'trash-dxf' && file) await this.app.fileManager.trashFile(file);
     await this.openCad(targetFile, targetLeaf);
   }
   async pickExternalLibrary(): Promise<Drawing | undefined> {
@@ -1608,7 +1966,7 @@ export default class CadPlugin extends Plugin {
   }
   async loadSavedLibrary(): Promise<void> {
     const view = this.app.workspace.getActiveViewOfType(CadView);
-    if (!view?.editor || view.readOnly) {
+    if (!view?.editor || !view.isEditableMode) {
       new Notice('Open an editable CAD drawing first.');
       return;
     }
@@ -1638,7 +1996,7 @@ export default class CadPlugin extends Plugin {
         source.split('#')[0],
         ctx.sourcePath,
       );
-      if (!file || !this.isCad(file)) continue;
+      if (!file || !this.isCadFile(file)) continue;
       embed.dataset.cadEmbed = 'true';
       ctx.addChild(new CadEmbed(embed, this, file));
     }

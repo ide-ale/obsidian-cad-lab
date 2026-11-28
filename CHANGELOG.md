@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 — 28 November 2026
+
+- **Automatic Leave-CAD Navigation Fix**: Switching from an open `.cad.md` tab to any standard Markdown note (`.md`) now automatically returns that tab to the standard Markdown editor instead of keeping `CadView` active.
+- **Obsidian `1.6.6+` & `1.13.0+` API Alignment**:
+  - Updated `minAppVersion` to `1.6.6` and restored `FileManager.trashFile()` to respect user deletion preferences cleanly without lint warnings.
+  - Added declarative `getSettingDefinitions()` (`getControlValue` / `setControlValue`) on `CadSettingTab` for Obsidian `1.13.0+` Settings Search alongside the legacy `< 1.13.0` fallback without calling deprecated `display()`.
+  - Converted DOM creation helpers in `src/ui/editor.ts` and `src/ui/icons.ts` to Obsidian's `createEl` / `createSvg` helpers and scoped library folder scanning directly to `TFolder`.
+
 ## 1.0.1 — 21 November 2026
 
 - **Obsidian Community Review Compliance**:

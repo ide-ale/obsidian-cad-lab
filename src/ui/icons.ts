@@ -69,22 +69,19 @@ const paths: Record<string, string> = {
   ANGLE: 'M4 19h16 M4 19L16 5 M9 19a7 7 0 0 0-2.5-5',
 };
 export function setToolIcon(button: HTMLButtonElement, id: string, label?: string): void {
-  const svg = button.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.6');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  const path = button.ownerDocument.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', paths[id] ?? paths.SELECT);
-  svg.append(path);
-  button.replaceChildren(svg);
+  button.replaceChildren();
+  const svg = button.createSvg('svg', {
+    attr: {
+      viewBox: '0 0 24 24',
+      'aria-hidden': 'true',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    },
+  });
+  svg.createSvg('path', { attr: { d: paths[id] ?? paths.SELECT } });
   button.classList.add('cad-icon-button');
-  if (label) {
-    const text = button.ownerDocument.createElement('span');
-    text.textContent = label;
-    button.append(text);
-  }
+  if (label) button.createEl('span', { text: label });
 }
