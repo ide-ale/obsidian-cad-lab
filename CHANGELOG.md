@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — 28 November 2026
+
+- **Zero-Warning Source Cleanup**:
+  - Typed `shortcutItems` directly as `SettingGroupItem[]` in `src/main.ts` to remove the redundant type assertion.
+  - Replaced `button.createEl('span', ...)` with Obsidian's dedicated `button.createSpan(...)` helper in `src/ui/icons.ts`.
+
 ## 1.0.2 — 28 November 2026
 
 - **Automatic Leave-CAD Navigation Fix**: Switching from an open `.cad.md` tab to any standard Markdown note (`.md`) now automatically returns that tab to the standard Markdown editor instead of keeping `CadView` active.
