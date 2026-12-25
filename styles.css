@@ -242,7 +242,7 @@
 .cad-root .cad-drawing-options select {
   max-width: 170px;
 }
-.cad-root:not(.cad-tablet) .cad-pen-mode {
+.cad-root:not(.cad-tablet):not(.cad-touch-capable) .cad-pen-mode {
   display: none;
 }
 
@@ -425,6 +425,15 @@
   cursor: crosshair;
   outline: none;
 }
+.cad-canvas[data-cursor='grab'] {
+  cursor: grab;
+}
+.cad-canvas[data-cursor='default'] {
+  cursor: default;
+}
+.cad-canvas[data-cursor='crosshair'] {
+  cursor: crosshair;
+}
 .cad-context-bar {
   position: absolute;
   left: 12px;
@@ -454,6 +463,8 @@
 /* Floating Dynamic Input HUD (near cursor / pen) */
 .cad-dyn-hud {
   position: absolute;
+  left: var(--cad-hud-x, 8px);
+  top: var(--cad-hud-y, 44px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -1118,22 +1129,6 @@
 .cad-tablet .cad-ribbon .cad-icon-button span {
   display: none;
 }
-.cad-tablet .cad-sidebar {
-  display: none;
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(320px, 88%);
-  z-index: 7;
-  box-shadow: -6px 0 24px #0005;
-}
-.cad-tablet.cad-panel-open .cad-sidebar {
-  display: flex;
-}
-.cad-tablet .cad-hud button:first-child {
-  display: block;
-}
 .cad-tablet .cad-command {
   display: none;
 }
@@ -1322,6 +1317,7 @@
   height: 11px;
   border-radius: 999px;
   border: 1px solid var(--cad-border);
+  background-color: var(--cad-swatch, #e1e5eb);
   flex-shrink: 0;
 }
 

@@ -84,12 +84,22 @@ export function buildLibraryTree(
     const lib = b.library ?? 'User / imported',
       std = b.standard ?? 'Custom',
       grp = b.group ?? b.category;
-    if (!libMap.has(lib)) libMap.set(lib, new Map());
-    const stdMap = libMap.get(lib)!;
-    if (!stdMap.has(std)) stdMap.set(std, new Map());
-    const grpMap = stdMap.get(std)!;
-    if (!grpMap.has(grp)) grpMap.set(grp, []);
-    grpMap.get(grp)!.push(b);
+    let stdMap = libMap.get(lib);
+    if (!stdMap) {
+      stdMap = new Map();
+      libMap.set(lib, stdMap);
+    }
+    let grpMap = stdMap.get(std);
+    if (!grpMap) {
+      grpMap = new Map();
+      stdMap.set(std, grpMap);
+    }
+    let list = grpMap.get(grp);
+    if (!list) {
+      list = [];
+      grpMap.set(grp, list);
+    }
+    list.push(b);
   }
 
   const libraries = [...libMap.keys()].sort((a, b) => {

@@ -882,7 +882,8 @@ export class DxfImporter {
       } else if (section) {
         if (p.code === 0) {
           current = { type: p.value, pairs: [] };
-          sections.get(section)!.push(current);
+          const secList = sections.get(section);
+          if (secList) secList.push(current);
         } else if (current) current.pairs.push(p);
       }
     }

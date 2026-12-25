@@ -544,21 +544,21 @@ export function syncActivePage(d: Drawing): void {
 
 /** Saves current page and activates `targetPageId`, loading its entities, scale, and sheet setup. */
 export function switchDrawingPage(d: Drawing, targetPageId: string): boolean {
-  ensurePages(d);
+  const pages = ensurePages(d);
   syncActivePage(d);
-  const targetIdx = d.pages!.findIndex((p) => p.id === targetPageId);
+  const targetIdx = pages.findIndex((p) => p.id === targetPageId);
   if (targetIdx < 0) return false;
-  const target = d.pages![targetIdx];
+  const target = pages[targetIdx];
   d.activePageId = target.id;
   d.entities = clone(target.entities);
   d.scale = target.scale ?? target.sheet?.scale ?? '1:1';
   if (target.sheet) {
     d.sheet = clone(target.sheet);
-    d.sheet.titleBlock.sheet = `${targetIdx + 1} / ${d.pages!.length}`;
+    d.sheet.titleBlock.sheet = `${targetIdx + 1} / ${pages.length}`;
   } else if (d.sheet) {
     d.sheet.scale = d.scale;
     d.sheet.titleBlock.scale = d.scale;
-    d.sheet.titleBlock.sheet = `${targetIdx + 1} / ${d.pages!.length}`;
+    d.sheet.titleBlock.sheet = `${targetIdx + 1} / ${pages.length}`;
   }
   return true;
 }
@@ -570,10 +570,39 @@ export function addDrawingPage(d: Drawing, name?: string, duplicateCurrent = fal
   const activeIdx = pages.findIndex((p) => p.id === d.activePageId);
   const src = pages[Math.max(0, activeIdx)];
   const pageName = name?.trim() || `Page ${pages.length + 1}`;
+  let duplicatedEntities: Drawing['entities'] = [];
+  if (duplicateCurrent) {
+    const idMap = new Map<string, string>();
+    const cloned = clone(src.entities);
+    for (const e of cloned) {
+      idMap.set(e.id, uid());
+    }
+    duplicatedEntities = cloned.map((e) => {
+      const nextId = idMap.get(e.id) ?? uid();
+      if (e.type === 'line' || e.type === 'polyline' || e.type === 'wire') {
+        const nextFrom = e.from
+          ? { ...e.from, insertId: idMap.get(e.from.insertId) ?? e.from.insertId }
+          : undefined;
+        const nextTo = e.to
+          ? { ...e.to, insertId: idMap.get(e.to.insertId) ?? e.to.insertId }
+          : undefined;
+        return {
+          ...e,
+          id: nextId,
+          ...(nextFrom ? { from: nextFrom } : {}),
+          ...(nextTo ? { to: nextTo } : {}),
+        };
+      }
+      return {
+        ...e,
+        id: nextId,
+      };
+    });
+  }
   const created: DrawingPage = {
     id: uid(),
     name: pageName,
-    entities: duplicateCurrent ? clone(src.entities).map((e) => ({ ...e, id: uid() })) : [],
+    entities: duplicatedEntities,
     scale: src.scale ?? d.scale ?? '1:1',
     sheet: src.sheet ? clone(src.sheet) : d.sheet ? clone(d.sheet) : defaultSheetSetup(pageName),
   };

@@ -357,7 +357,6 @@ export class CadEditor {
   panelFloatingCollapsed = false;
   panelFloatingPos?: { x: number; y: number };
   private hoverCrossing?: Point;
-  private activeCrossingKey?: string;
   private bridgePopEl!: HTMLElement;
   private floatingCollapseBtn?: HTMLButtonElement;
   private sideContainerEl!: HTMLElement;
@@ -462,7 +461,6 @@ export class CadEditor {
   private dynHud: HTMLElement;
   private dynDistInput: HTMLInputElement;
   private dynAngleInput: HTMLInputElement;
-  private dynMode: 'dist' | 'angle' = 'dist';
   private dynEditing = false;
   private selectionBar: HTMLElement;
   private toolBarEl!: HTMLElement;
@@ -726,6 +724,12 @@ export class CadEditor {
       const target = ev.target as Node;
       if (!exportWrap.contains(target) && !exportMenu.contains(target)) exportMenu.hidden = true;
       if (!modeBadge.contains(target) && !modeMenu.contains(target)) modeMenu.hidden = true;
+      const targetEl = target instanceof Element ? target : null;
+      if (!targetEl?.closest('.cad-ltype-wrap, .cad-ltype-popover')) {
+        this.root.querySelectorAll<HTMLElement>('.cad-ltype-popover').forEach((pop) => {
+          pop.hidden = true;
+        });
+      }
     });
 
     if (!readOnly) {
@@ -779,20 +783,6 @@ export class CadEditor {
       },
     );
     theme.setAttribute('aria-label', 'Theme');
-
-    button(
-      this.toolbar,
-      this.tablet ? 'Tablet' : 'Desktop',
-      () => {
-        this.tablet = !this.tablet;
-        this.root.classList.toggle('cad-tablet', this.tablet);
-        mode.textContent = this.tablet ? 'Tablet' : 'Desktop';
-        this.persistSettings(true);
-        this.render();
-      },
-      'Switch Desktop / Tablet mode',
-    );
-    const mode = this.toolbar.lastElementChild as HTMLButtonElement;
 
     button(
       this.toolbar,
@@ -968,7 +958,6 @@ export class CadEditor {
     const setupDynInput = (inp: HTMLInputElement, kind: 'dist' | 'angle'): void => {
       inp.addEventListener('focus', () => {
         this.dynEditing = true;
-        this.dynMode = kind;
         inp.select();
       });
       inp.addEventListener('blur', () => {
@@ -983,7 +972,6 @@ export class CadEditor {
         if (e.key === 'Tab') {
           e.preventDefault();
           const next = kind === 'dist' ? this.dynAngleInput : this.dynDistInput;
-          this.dynMode = kind === 'dist' ? 'angle' : 'dist';
           next.focus();
           next.select();
         } else if (e.key === 'Enter') {
@@ -1362,7 +1350,7 @@ export class CadEditor {
     if (!this.colorSwatch) return;
     const layer = this.drawing?.layers?.find((l) => l.id === this.currentLayer);
     const aci = this.currentColor ?? layer?.color ?? 7;
-    this.colorSwatch.style.backgroundColor = aciColor(aci, '#e1e5eb');
+    this.colorSwatch.style.setProperty('--cad-swatch', aciColor(aci, '#e1e5eb'));
   }
 
   private updateVirtualTitleBlock(): void {
@@ -1396,6 +1384,7 @@ export class CadEditor {
     const customYaml = Object.entries(fm).filter(
       ([k]) =>
         ![
+          'cad-lab',
           'obsidian-cad',
           'tags',
           'cad-component-tags',
@@ -1500,7 +1489,7 @@ export class CadEditor {
     this.modalClose?.();
     this.observer.disconnect();
     this.cleanups.forEach((fn) => fn());
-    this.canvas.ownerDocument.defaultView!.cancelAnimationFrame(this.frame);
+    this.canvas.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
     this.root.remove();
   }
 
@@ -1514,12 +1503,14 @@ export class CadEditor {
   }
 
   private toggleInspectorCollapse(): void {
+    const isNarrow = (this.root.ownerDocument.defaultView?.innerWidth ?? 1200) <= 900;
     if (this.panelDock === 'floating') {
       this.panelFloatingCollapsed = !this.panelFloatingCollapsed;
+      this.root.classList.toggle('cad-panel-open', !this.panelFloatingCollapsed);
     } else {
       const collapsed =
         this.root.classList.contains('cad-panel-collapsed') ||
-        (this.tablet && !this.root.classList.contains('cad-panel-open'));
+        (isNarrow && !this.root.classList.contains('cad-panel-open'));
       if (collapsed) {
         this.root.classList.remove('cad-panel-collapsed');
         this.root.classList.add('cad-panel-open');
@@ -1556,7 +1547,7 @@ export class CadEditor {
     }
   }
 
-  private persistSettings(includeTablet = false): void {
+  private persistSettings(): void {
     const next: EditorSettings = {
       theme: this.renderer.theme,
       penOnly: this.penOnly,
@@ -1584,7 +1575,6 @@ export class CadEditor {
           }
         : {}),
     };
-    if (includeTablet) next.tablet = this.tablet;
     this.host.settingsChanged?.(next);
   }
 
@@ -2024,7 +2014,6 @@ export class CadEditor {
     this.hoverCrossing = undefined;
     if (tool !== 'J') {
       this.bridgePopEl.hidden = true;
-      this.activeCrossingKey = undefined;
     }
     this.activeGrip = undefined;
     this.draggingGrip = false;
@@ -2039,7 +2028,7 @@ export class CadEditor {
     this.tool = tool;
     if (!['SELECT', 'PAN'].includes(tool)) this.lastTool = tool;
     this.toolLabel.textContent = tools.find(([id]) => id === tool)?.[1] ?? tool;
-    this.canvas.style.cursor =
+    this.canvas.dataset.cursor =
       tool === 'PAN' ? 'grab' : tool === 'SELECT' ? 'default' : 'crosshair';
     this.penPreviewStart = undefined;
     this.dimension.textContent = '';
@@ -2294,8 +2283,8 @@ export class CadEditor {
     const offsetY = this.pen ? -64 : 18;
     const left = Math.max(8, Math.min(rect.width - 200, this.cursorScreen.x + offsetX));
     const top = Math.max(44, Math.min(rect.height - 46, this.cursorScreen.y + offsetY));
-    this.dynHud.style.left = `${left}px`;
-    this.dynHud.style.top = `${top}px`;
+    this.dynHud.style.setProperty('--cad-hud-x', `${left}px`);
+    this.dynHud.style.setProperty('--cad-hud-y', `${top}px`);
 
     if (!this.dynEditing) {
       const dist = distance(base, this.cursor);
@@ -2737,14 +2726,6 @@ export class CadEditor {
         popover.hidden = false;
       }
     });
-    this.listen(this.root, 'pointerdown', (ev) => {
-      if (
-        !popover.hidden &&
-        !wrap.contains(ev.target as Node) &&
-        !popover.contains(ev.target as Node)
-      )
-        popover.hidden = true;
-    });
 
     return {
       button: previewBtn,
@@ -2854,6 +2835,9 @@ export class CadEditor {
       (this.penActive !== undefined || e.width > touchPalmLimit || e.height > touchPalmLimit)
     )
       return;
+    if (e.pointerType === 'pen' || e.pointerType === 'touch') {
+      this.root.classList.add('cad-touch-capable');
+    }
     if (e.pointerType === 'pen') {
       if (this.pointers.size) {
         this.pointers.clear();
@@ -2879,6 +2863,9 @@ export class CadEditor {
     this.cursorScreen = s;
     this.pointers.set(e.pointerId, s);
     this.pointerTypes.set(e.pointerId, e.pointerType);
+    if (e.pointerType === 'pen' || e.pointerType === 'touch') {
+      this.root.classList.add('cad-touch-capable');
+    }
     if (e.pointerType === 'pen') {
       this.pen = true;
       this.touchTapGesture = undefined;
@@ -3035,6 +3022,9 @@ export class CadEditor {
       previous = this.pointers.get(e.pointerId);
     this.cursorScreen = s;
     if (previous) this.pointers.set(e.pointerId, s);
+    if (e.pointerType === 'pen' || e.pointerType === 'touch') {
+      this.root.classList.add('cad-touch-capable');
+    }
     if (e.pointerType === 'pen') {
       this.pen = true;
       this.schedulePenLoupe(s);
@@ -3066,10 +3056,16 @@ export class CadEditor {
       this.render();
       return;
     }
-    if (
-      previous &&
-      ((this.pointerTypes.get(e.pointerId) === 'touch' && this.penOnly) || this.pointerStart?.pan)
-    ) {
+    const isTouchPenNavPan = this.pointerTypes.get(e.pointerId) === 'touch' && this.penOnly;
+    if (previous && (isTouchPenNavPan || this.pointerStart?.pan)) {
+      if (
+        isTouchPenNavPan &&
+        !this.panned &&
+        this.pointerStart &&
+        distance(s, this.pointerStart.screen) <= 6
+      ) {
+        return;
+      }
       this.renderer.camera.pan(s.x - previous.x, s.y - previous.y);
       this.panned = true;
       this.render();
@@ -3252,6 +3248,9 @@ export class CadEditor {
     this.pointers.delete(e.pointerId);
     this.pointerTypes.delete(e.pointerId);
     if (this.penActive === e.pointerId) this.penActive = undefined;
+    if (e.pointerType === 'pen' || e.pointerType === 'touch') {
+      this.root.classList.add('cad-touch-capable');
+    }
     if (e.pointerType === 'pen') {
       this.penPreviewStart = undefined;
       this.pen = false;
@@ -3711,11 +3710,9 @@ export class CadEditor {
       }
       if (!best) {
         this.bridgePopEl.hidden = true;
-        this.activeCrossingKey = undefined;
         this.say('Click directly on an intersection between two lines/wires.');
         return;
       }
-      this.activeCrossingKey = best.key;
       this.openBridgePopover(best);
       this.say(
         `Intersection selected · Bridge ${best.active ? 'ON' : 'OFF'} (${best.axis}). Toggle or switch Horizontal/Vertical.`,
@@ -4152,10 +4149,11 @@ export class CadEditor {
   private preview(): Entity[] {
     if (!this.cursor) return [];
     if (this.draggingGrip && this.activeGrip) {
-      const target = this.drawing.entities.find((e) => e.id === this.activeGrip!.entityId);
+      const activeGrip = this.activeGrip;
+      const target = this.drawing.entities.find((e) => e.id === activeGrip.entityId);
       if (target) {
         const copy = clone(target);
-        applyGripDrag(copy, this.activeGrip, this.cursor, this.gripMode);
+        applyGripDrag(copy, activeGrip, this.cursor, this.gripMode);
         return [copy];
       }
     }
@@ -4270,7 +4268,9 @@ export class CadEditor {
 
   render(): void {
     if (this.disposed || this.frame) return;
-    this.frame = this.canvas.ownerDocument.defaultView!.requestAnimationFrame(() => {
+    const win = this.canvas.ownerDocument.defaultView;
+    if (!win) return;
+    this.frame = win.requestAnimationFrame(() => {
       this.frame = 0;
       if (this.disposed) return;
       this.renderer.gridStep = this.gridStep;
@@ -4324,9 +4324,10 @@ export class CadEditor {
   }
 
   private blockPreviewSrc(b: Block): string {
-    const key = `${b.id}:${b.entities.length}`;
+    const key = `${b.id}:${b.entities.length}:${JSON.stringify(b.entities)}`;
     const cached = symbolIconCache.get(key);
     if (cached) return cached;
+    if (symbolIconCache.size > 500) symbolIconCache.clear();
     const preview: Drawing = {
       version: 1,
       units: 'mm',
@@ -5113,7 +5114,7 @@ export class CadEditor {
       current.addEventListener('click', (ev) => ev.stopPropagation());
 
       const colorSwatch = element(summary, 'span', 'cad-color-dot');
-      colorSwatch.style.backgroundColor = aciColor(l.color, '#eeeeee');
+      colorSwatch.style.setProperty('--cad-swatch', aciColor(l.color, '#eeeeee'));
       element(
         summary,
         'strong',
@@ -5126,10 +5127,10 @@ export class CadEditor {
         quick,
         '',
         () =>
-          this.transact(
-            'Layer state',
-            (d) => (d.layers.find((x) => x.id === l.id)!.visible = !l.visible),
-          ),
+          this.transact('Layer state', (d) => {
+            const target = d.layers.find((x) => x.id === l.id);
+            if (target) target.visible = !l.visible;
+          }),
         'Toggle layer visibility',
       );
       setToolIcon(visBtn, l.visible ? 'EYE' : 'EYE_OFF');
@@ -5142,10 +5143,10 @@ export class CadEditor {
         quick,
         '',
         () =>
-          this.transact(
-            'Layer state',
-            (d) => (d.layers.find((x) => x.id === l.id)!.locked = !l.locked),
-          ),
+          this.transact('Layer state', (d) => {
+            const target = d.layers.find((x) => x.id === l.id);
+            if (target) target.locked = !l.locked;
+          }),
         'Toggle layer lock',
       );
       setToolIcon(lockBtn, l.locked ? 'LOCK' : 'UNLOCK');
@@ -5167,7 +5168,10 @@ export class CadEditor {
           this.say('Invalid or duplicate layer name.', true);
           return;
         }
-        this.transact('Rename layer', (d) => (d.layers.find((x) => x.id === l.id)!.name = value));
+        this.transact('Rename layer', (d) => {
+          const target = d.layers.find((x) => x.id === l.id);
+          if (target) target.name = value;
+        });
       });
 
       const controls = element(body, 'div', 'cad-actions');
@@ -5181,10 +5185,10 @@ export class CadEditor {
         input.checked = l[key];
         input.disabled = this.readOnly;
         input.addEventListener('change', () =>
-          this.transact(
-            'Layer state',
-            (d) => (d.layers.find((x) => x.id === l.id)![key] = input.checked),
-          ),
+          this.transact('Layer state', (d) => {
+            const target = d.layers.find((x) => x.id === l.id);
+            if (target) target[key] = input.checked;
+          }),
         );
       }
 
@@ -5198,10 +5202,10 @@ export class CadEditor {
         ],
         String(l.color),
         (v) =>
-          this.transact(
-            'Layer color',
-            (d) => (d.layers.find((x) => x.id === l.id)!.color = Number(v)),
-          ),
+          this.transact('Layer color', (d) => {
+            const target = d.layers.find((x) => x.id === l.id);
+            if (target) target.color = Number(v);
+          }),
       );
       colorPreset.disabled = this.readOnly;
       colorPreset.setAttribute('aria-label', 'Layer color');
@@ -5218,7 +5222,10 @@ export class CadEditor {
       color.addEventListener('change', () => {
         const n = Number(color.value);
         if (Number.isInteger(n) && n >= 1 && n <= 255)
-          this.transact('Layer color', (d) => (d.layers.find((x) => x.id === l.id)!.color = n));
+          this.transact('Layer color', (d) => {
+            const target = d.layers.find((x) => x.id === l.id);
+            if (target) target.color = n;
+          });
         else color.value = String(l.color);
       });
 
@@ -5341,7 +5348,10 @@ export class CadEditor {
     const colorWrap = element(styleBody, 'div', 'cad-color-wrap');
     const selDot = element(colorWrap, 'span', 'cad-color-dot');
     const selLayer = this.drawing.layers.find((l) => l.id === entities[0].layer);
-    selDot.style.backgroundColor = aciColor(entities[0].color ?? selLayer?.color ?? 7, '#e1e5eb');
+    selDot.style.setProperty(
+      '--cad-swatch',
+      aciColor(entities[0].color ?? selLayer?.color ?? 7, '#e1e5eb'),
+    );
     const selColor = choice(
       colorWrap,
       [
@@ -7198,7 +7208,7 @@ export class CadEditor {
         element(info, 'strong', '', m.summary);
         const layerPill = element(info, 'span', 'cad-layer-badge');
         const dot = element(layerPill, 'span', 'cad-color-dot');
-        dot.style.background = aciColor(m.layerColor, '#888');
+        dot.style.setProperty('--cad-swatch', aciColor(m.layerColor, '#888'));
         element(
           layerPill,
           'span',

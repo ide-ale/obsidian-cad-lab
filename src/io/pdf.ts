@@ -43,7 +43,17 @@ function pdfEscapeText(text: string): string {
   // Convert basic Latin/technical symbols to WinAnsi-compatible PDF string literal
   const normalized = text
     .replace(/Δ/g, 'Delta ')
+    .replace(/Ω/g, 'Ohm')
+    .replace(/Φ/g, 'Phi')
+    .replace(/φ/g, 'phi')
     .replace(/Ø/g, '\xd8')
+    .replace(/≤/g, '<=')
+    .replace(/≥/g, '>=')
+    .replace(/≠/g, '!=')
+    .replace(/≈/g, '~')
+    .replace(/→/g, '->')
+    .replace(/←/g, '<-')
+    .replace(/€/g, 'EUR')
     .replace(/–/g, '-')
     .replace(/—/g, '-')
     .replace(/·/g, '\xb7')
@@ -191,7 +201,6 @@ export class PdfExporter {
     const expandSegmentJumps = (
       id: string,
       isTopLevel: boolean,
-      aWorld: Point,
       bWorld: Point,
       segIdx: number,
       m: { a: number; b: number; c: number; d: number; e: number; f: number },
@@ -232,7 +241,7 @@ export class PdfExporter {
         case 'line': {
           const pts = [
             toPaperPt(transform(e.a, m)),
-            ...expandSegmentJumps(e.id, isTopLevel, e.a, e.b, 0, m),
+            ...expandSegmentJumps(e.id, isTopLevel, e.b, 0, m),
           ];
           ops.push(
             pts.map((pt, i) => `${fmt(pt.x)} ${fmt(pt.y)} ${i === 0 ? 'm' : 'l'}`).join(' ') + ' S',
@@ -244,14 +253,13 @@ export class PdfExporter {
           if (e.points.length < 2) break;
           const pts: Point[] = [toPaperPt(transform(e.points[0], m))];
           for (let i = 0; i < e.points.length - 1; i++) {
-            pts.push(...expandSegmentJumps(e.id, isTopLevel, e.points[i], e.points[i + 1], i, m));
+            pts.push(...expandSegmentJumps(e.id, isTopLevel, e.points[i + 1], i, m));
           }
           if (e.type === 'polyline' && e.closed && e.points.length > 2) {
             pts.push(
               ...expandSegmentJumps(
                 e.id,
                 isTopLevel,
-                e.points[e.points.length - 1],
                 e.points[0],
                 e.points.length - 1,
                 m,

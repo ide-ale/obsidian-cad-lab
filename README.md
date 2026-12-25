@@ -5,15 +5,21 @@
 [![Platform](https://img.shields.io/badge/Obsidian-Desktop%20%26%20Mobile%20(iPadOS)-7c3aed)](https://obsidian.md)
 [![ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Development-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/alessandroabrami)
 
-**CAD-Lab** brings deterministic, millimeter-precision vector CAD directly into **Obsidian**—designed for **P&ID (Process and Instrumentation Diagrams)** and **electrical single-line & multi-line schematics**. Drawings live as human-readable `.cad.md` Markdown notes inside your vault with an automatically synchronized **Bill of Materials (BOM)** table, native **AutoCAD R2010 DXF** workflows, and true-scale **Vector PDF** export.
+**Your drawing is a note, and the parts list writes itself.**
 
-> **100% Local-First & Offline:** Zero runtime dependencies outside Obsidian and standard Web APIs—no telemetry, no cloud servers, and no Node/Electron-only requirements. The exact same plugin bundle runs smoothly on **macOS / Windows / Linux** and **iPadOS (Apple Pencil + touch gestures)**.
+**CAD-Lab** brings millimeter-precision vector CAD directly into **Obsidian**—from quick **iPad + Apple Pencil** field sketches to **P&ID (Process and Instrumentation Diagrams)** and **electrical single-line & multi-line schematics**. Drawings live as human-readable `.cad.md` Markdown notes inside your vault with an automatically synchronized **Bill of Materials (BOM)** table, native **AutoCAD R2010 DXF** workflows, and true-scale **Vector PDF** export.
+
+> **Sketch on site with iPad & Apple Pencil:** On iPad and touch devices, `Pen draws · fingers navigate` activates automatically—draw with Apple Pencil, tap with 1 finger to select, drag with 1 finger to pan, pinch-zoom with 2 fingers, tap with 2 fingers to Undo / 3 fingers to Redo, and enter exact measurements with the floating **123** numpad.
+>
+> **100% Local-First & Offline:** Zero runtime dependencies outside Obsidian and standard Web APIs—no telemetry, no cloud servers, and no Node/Electron-only requirements. The exact same plugin bundle runs smoothly on **macOS / Windows / Linux** and **iPadOS**.
 
 ---
 
 ## Preview
 
 ![CAD-Lab Workspace in Obsidian](./docs/cad-lab-workspace.png)
+
+*Desktop demos below — iPad + Apple Pencil field-sketching demo coming soon.*
 
 ### Direct DXF Editing, Polar Tracking & Live Post-Draw Styling
 ![CAD-Lab Direct DXF Editing Demo](./docs/cad-lab-demo-1.gif)
@@ -31,13 +37,13 @@
 - **Direct DXF Editing & Duplicate-Free Conversion**: Open `.dxf` files in Obsidian and choose directly from the top badge dropdown (`DXF · READ ONLY ▾`) whether to **Edit DXF directly** in place (`R2010`), **Convert to `.cad.md`** (with the option to trash the source `.dxf` cleanly), or switch back to **Read Only**.
 - **Unidirectional Bill of Materials (BOM)**: Every `.cad.md` note embeds a Markdown BOM table (`Tag`, `Symbol`, `Brand`, `Model`, `Standard`, `Value`, `Description`, `Layer`, `Notes`) automatically synced from the canvas (`Graphic → Table`).
 - **Multi-Page Sheets, ISO/ANSI Title Blocks & Vector PDF**: Standard `A4–A0` / `ANSI A–D` borders, ISO 7200 / ANSI Y14.1 title blocks, multi-page tabs, search with layer highlighting (`FIND`), and true-scale multi-page **Vector PDF 1.4** output.
-- **Tablet & Apple Pencil Native Ergonomics**: Dedicated `Pen draws · fingers navigate` mode with 1-finger pan, 2-finger pinch-zoom, 2-finger tap **Undo**, 3-finger tap **Redo**, configurable Apple Pencil hold-loupe, and floating **123** precision numpad.
+- **Unified Responsive & Apple Pencil Ergonomics**: One clean adaptive workspace across Desktop and iPadOS—automatic `Pen draws · fingers navigate` mode on touch devices with 1-finger tap selection, 1-finger pan, 2-finger pinch-zoom, 2-finger tap **Undo**, 3-finger tap **Redo**, configurable Apple Pencil hold-loupe, and floating **123** precision numpad.
 
 ---
 
 ## Installation
 
-### From Obsidian Community Plugins *(once listed)*
+### From Obsidian Community Plugins
 1. Open **Settings → Community plugins → Browse**.
 2. Search for **CAD-Lab**, click **Install**, then **Enable**.
 

@@ -12,7 +12,6 @@ import { externalDxf } from './external-dxf';
 import { parse, stringify } from 'yaml';
 import { fixture } from './fixture';
 import {
-  Drawing,
   Entity,
   Insert,
   Point,
@@ -26,7 +25,6 @@ import { CommandStack } from '../src/core/history';
 import { SnapIndex } from '../src/core/snap';
 import {
   alignEntities,
-  angle,
   around,
   applyGripDrag,
   autoExtend,
@@ -34,7 +32,6 @@ import {
   computeLineArrowMarkers,
   computeLineJumps,
   copyEntities,
-  distance,
   entityBounds,
   entityGrips,
   explodeEntity,
@@ -54,7 +51,6 @@ import {
   offsetBothSides,
   offsetEntity,
   portPosition,
-  routeWire,
   scaleEntity,
   searchDrawing,
   selectBox,
@@ -1220,7 +1216,6 @@ test('Copy auto-increments highest BOM TAG (XV4 -> XV5), Group/Ungroup primitive
 });
 
 test('Match Properties, Inside/Outside/Both Offset, Scale entity & configurable Input Bindings', () => {
-  const d = emptyDrawing();
   // Match Properties copies layer, color, linetype & linePattern
   const src: Entity = {
     id: 'src',
@@ -1836,6 +1831,79 @@ test('Point 12: Symmetric sheet margins, Mode A auto-fit keeping mm coordinates 
     customScale: '1:10',
   });
   assert(customPdf.includes('/MediaBox [0 0 1190.551 841.89]'));
+});
+
+test('Page duplication remaps wire/connector insertIds, and PDF transliterates technical symbols', () => {
+  const d = emptyDrawing(builtinLibrary());
+  const valveBlock = d.blocks.find((b) => b.ports.length >= 2)!;
+  const b1: Insert = {
+    id: 'ins-1',
+    type: 'insert',
+    layer: '0',
+    block: valveBlock.id,
+    position: { x: 0, y: 0 },
+    rotation: 0,
+    scale: { x: 1, y: 1 },
+    attributes: { TAG: 'XV-1' },
+  };
+  const b2: Insert = {
+    id: 'ins-2',
+    type: 'insert',
+    layer: '0',
+    block: valveBlock.id,
+    position: { x: 60, y: 0 },
+    rotation: 0,
+    scale: { x: 1, y: 1 },
+    attributes: { TAG: 'XV-2' },
+  };
+  const wire: Entity = {
+    id: 'wire-1',
+    type: 'wire',
+    layer: '0',
+    from: { insertId: 'ins-1', portId: valveBlock.ports[0].id },
+    to: { insertId: 'ins-2', portId: valveBlock.ports[0].id },
+    points: [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+    ],
+  };
+  const techText: Entity = {
+    id: 'txt-tech',
+    type: 'text',
+    layer: '0',
+    position: { x: 10, y: 20 },
+    height: 3,
+    rotation: 0,
+    text: 'R=10Ω Φ=30° P≤5bar → OK',
+  };
+  d.entities.push(b1, b2, wire, techText);
+  updateWires(d);
+
+  // Duplicate active page
+  const page2 = addDrawingPage(d, 'Page 2', true);
+  assert(page2.entities.length === 4, 'Duplicated page contains all entities');
+  const dupInserts = d.entities.filter((e): e is Insert => e.type === 'insert');
+  const dupWire = d.entities.find(
+    (e): e is Extract<Entity, { type: 'wire' }> => e.type === 'wire',
+  )!;
+  assert(
+    dupInserts[0].id !== 'ins-1' && dupInserts[1].id !== 'ins-2',
+    'Duplicated inserts have new unique IDs',
+  );
+  assert(
+    dupWire.from?.insertId === dupInserts[0].id && dupWire.to?.insertId === dupInserts[1].id,
+    'Duplicated wire remaps from/to insertIds to duplicated blocks',
+  );
+
+  // Verify PDF transliterates technical symbols instead of emitting "?"
+  const pdfStr = new PdfExporter().exportString(d, { allPages: false });
+  assert(
+    pdfStr.includes('10Ohm') &&
+      pdfStr.includes('Phi=30\\260') &&
+      pdfStr.includes('P<=5bar') &&
+      pdfStr.includes('-> OK'),
+    'PDF transliterates Ω, Φ, ≤, → cleanly',
+  );
 });
 
 console.log(`\n${tests - failures.length}/${tests} tests passed`);

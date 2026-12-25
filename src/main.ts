@@ -913,13 +913,9 @@ export class CadView extends TextFileView {
         this.requestSave();
       },
       settingsChanged: (s) => {
-        const { tablet, ...rest } = s;
-        const updated: Partial<Settings> = { ...rest };
-        if (typeof tablet === 'boolean') {
-          if (isTouchTabletDevice()) updated.mobileTablet = tablet;
-          else updated.tablet = tablet;
-        }
-        this.plugin.settings = { ...this.plugin.settings, ...updated };
+        const { tablet: _ignoredTablet, ...rest } = s;
+        void _ignoredTablet;
+        this.plugin.settings = { ...this.plugin.settings, ...rest };
         void this.plugin.saveData(this.plugin.settings);
       },
     };
@@ -929,9 +925,7 @@ export class CadView extends TextFileView {
       ...this.plugin.settings,
       theme: this.plugin.settings.theme,
       penOnly: this.plugin.settings.penOnly ?? true,
-      tablet: isTouchTabletDevice()
-        ? (this.plugin.settings.mobileTablet ?? true)
-        : (this.plugin.settings.tablet ?? false),
+      tablet: isTouchTabletDevice(),
     };
   }
   private mountEditor(
@@ -1208,6 +1202,7 @@ export default class CadPlugin extends Plugin {
   private switching = new WeakSet<WorkspaceLeaf>();
   private routingTimer: number | undefined;
   private unloading = false;
+  private pendingPickers = new Set<() => void>();
   private sharedCustomBlocks: Block[] = [];
 
   allCatalogBlocks(): Block[] {
@@ -1537,6 +1532,8 @@ export default class CadPlugin extends Plugin {
     this.register(() => {
       this.unloading = true;
       if (this.routingTimer !== undefined) window.clearTimeout(this.routingTimer);
+      for (const cancel of [...this.pendingPickers]) cancel();
+      this.pendingPickers.clear();
     });
   }
   isCadFile(file: TFile, content?: string): boolean {
@@ -1718,39 +1715,43 @@ export default class CadPlugin extends Plugin {
         };
         const deviceBtn = button(actions, 'Save to Device / Files…', () => {
           void (async () => {
-            const blob = new Blob([arrayBuf], { type: mimeType });
-            const nav = navigator as Navigator & {
-              canShare?: (d: { files: File[] }) => boolean;
-              share?: (d: { files: File[]; title?: string }) => Promise<void>;
-            };
-            const shareCandidates = [mimeType, 'text/plain', 'application/octet-stream'];
-            for (const tryMime of shareCandidates) {
-              const fileObj = new File([blob], suggestedName, { type: tryMime });
-              if (nav.share && (!nav.canShare || nav.canShare({ files: [fileObj] }))) {
-                try {
-                  await nav.share({ files: [fileObj], title: suggestedName });
-                  this.close();
-                  return;
-                } catch (e) {
-                  if (e instanceof DOMException && e.name === 'AbortError') return;
+            try {
+              const blob = new Blob([arrayBuf], { type: mimeType });
+              const nav = navigator as Navigator & {
+                canShare?: (d: { files: File[] }) => boolean;
+                share?: (d: { files: File[]; title?: string }) => Promise<void>;
+              };
+              const shareCandidates = [mimeType, 'text/plain', 'application/octet-stream'];
+              for (const tryMime of shareCandidates) {
+                const fileObj = new File([blob], suggestedName, { type: tryMime });
+                if (nav.share && (!nav.canShare || nav.canShare({ files: [fileObj] }))) {
+                  try {
+                    await nav.share({ files: [fileObj], title: suggestedName });
+                    this.close();
+                    return;
+                  } catch (e) {
+                    if (e instanceof DOMException && e.name === 'AbortError') return;
+                  }
                 }
               }
-            }
-            if (Platform.isMobile) {
-              const savedPath = await saveVaultCopy(pathInput.value || defaultPath);
-              new Notice(`${label} saved to vault (${savedPath}) — share via Files app.`, 6000);
+              if (Platform.isMobile) {
+                const savedPath = await saveVaultCopy(pathInput.value || defaultPath);
+                new Notice(`${label} saved to vault (${savedPath}) — share via Files app.`, 6000);
+                this.close();
+                return;
+              }
+              const url = URL.createObjectURL(blob);
+              const a = document.body.createEl('a', {
+                attr: { href: url, download: suggestedName },
+              });
+              a.click();
+              a.remove();
+              window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+              new Notice(`${label} downloaded: ${suggestedName}`);
               this.close();
-              return;
+            } catch (e) {
+              new Notice(`Export failed: ${message(e)}`);
             }
-            const url = URL.createObjectURL(blob);
-            const a = document.body.createEl('a', {
-              attr: { href: url, download: suggestedName },
-            });
-            a.click();
-            a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-            new Notice(`${label} downloaded: ${suggestedName}`);
-            this.close();
           })();
         });
         deviceBtn.setAttribute('aria-label', 'Save to Device or Files');
@@ -1758,17 +1759,25 @@ export default class CadPlugin extends Plugin {
         if (typeof payload === 'string') {
           button(actions, `Copy ${label} Text`, () => {
             void (async () => {
-              await navigator.clipboard.writeText(payload);
-              new Notice(`${label} copied to clipboard.`);
+              try {
+                await navigator.clipboard.writeText(payload);
+                new Notice(`${label} copied to clipboard.`);
+              } catch (e) {
+                new Notice(`Clipboard copy failed: ${message(e)}`);
+              }
             })();
           });
         }
 
         button(actions, 'Save to Vault Path', () => {
           void (async () => {
-            const finalPath = await saveVaultCopy(pathInput.value || defaultPath);
-            new Notice(`${label} saved to vault: ${finalPath}`);
-            this.close();
+            try {
+              const finalPath = await saveVaultCopy(pathInput.value || defaultPath);
+              new Notice(`${label} saved to vault: ${finalPath}`);
+              this.close();
+            } catch (e) {
+              new Notice(`Save failed: ${message(e)}`);
+            }
           })();
         });
       }
@@ -1904,12 +1913,15 @@ export default class CadPlugin extends Plugin {
     });
     return new Promise((resolve) => {
       let done = false;
+      const cancel = (): void => finish();
       const finish = (d?: Drawing): void => {
         if (done) return;
         done = true;
+        this.pendingPickers.delete(cancel);
         input.remove();
         resolve(d);
       };
+      this.pendingPickers.add(cancel);
       input.addEventListener(
         'change',
         () => {
@@ -1945,7 +1957,6 @@ export default class CadPlugin extends Plugin {
         { once: true },
       );
       input.addEventListener('cancel', () => finish(), { once: true });
-      this.register(() => finish());
       input.click();
     });
   }

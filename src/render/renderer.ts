@@ -261,7 +261,7 @@ export class CanvasRenderer {
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect(),
-      ratio = this.canvas.ownerDocument.defaultView!.devicePixelRatio || 1;
+      ratio = this.canvas.ownerDocument.defaultView?.devicePixelRatio || 1;
     this.camera.width = Math.max(1, rect.width);
     this.camera.height = Math.max(1, rect.height);
     const w = Math.round(rect.width * ratio),
@@ -816,7 +816,6 @@ export function toSvg(
   const svgSegPath = (
     id: string,
     isTopLevel: boolean,
-    a: Point,
     b: Point,
     segIdx: number,
   ): string => {
@@ -861,7 +860,7 @@ export function toSvg(
     }
     switch (e.type) {
       case 'line':
-        shape = `<path d="M ${n(e.a.x)} ${n(e.a.y)}${svgSegPath(e.id, isTopLevel, e.a, e.b, 0)}"/>`;
+        shape = `<path d="M ${n(e.a.x)} ${n(e.a.y)}${svgSegPath(e.id, isTopLevel, e.b, 0)}"/>`;
         break;
       case 'polyline':
       case 'wire': {
@@ -869,11 +868,11 @@ export function toSvg(
         if (pts.length) {
           let dStr = `M ${n(pts[0].x)} ${n(pts[0].y)}`;
           for (let i = 0; i < pts.length - 1; i++) {
-            dStr += svgSegPath(e.id, isTopLevel, pts[i], pts[i + 1], i);
+            dStr += svgSegPath(e.id, isTopLevel, pts[i + 1], i);
           }
           if (e.type === 'polyline' && e.closed && pts.length > 2) {
             dStr +=
-              svgSegPath(e.id, isTopLevel, pts[pts.length - 1], pts[0], pts.length - 1) + ' Z';
+              svgSegPath(e.id, isTopLevel, pts[0], pts.length - 1) + ' Z';
           }
           shape = `<path d="${dStr}"/>`;
         }
