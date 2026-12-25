@@ -19,7 +19,7 @@
 
 ![CAD-Lab Workspace in Obsidian](./docs/cad-lab-workspace.png)
 
-*Desktop demos below — iPad + Apple Pencil field-sketching demo coming soon.*
+*The recordings below show the desktop workspace; the same adaptive interface and Apple Pencil sketching tools run natively on iPadOS.*
 
 ### Direct DXF Editing, Polar Tracking & Live Post-Draw Styling
 ![CAD-Lab Direct DXF Editing Demo](./docs/cad-lab-demo-1.gif)
@@ -49,7 +49,7 @@
 
 ### Manual Installation (GitHub Release)
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub Release](https://github.com/ide-ale/obsidian-cad-lab/releases/latest).
-2. Copy them into `<your-vault>/.obsidian/plugins/cad-lab/`.
+2. Copy them into your vault's `.obsidian/plugins/cad-lab/` folder.
 3. Reload Community Plugins in Obsidian and enable **CAD-Lab**.
 
 *(For development builds into local vaults, `npm run deploy` compiles production `main.js` and updates configured vaults while creating automatic backups.)*

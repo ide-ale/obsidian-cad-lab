@@ -724,7 +724,7 @@ export class CadEditor {
       const target = ev.target as Node;
       if (!exportWrap.contains(target) && !exportMenu.contains(target)) exportMenu.hidden = true;
       if (!modeBadge.contains(target) && !modeMenu.contains(target)) modeMenu.hidden = true;
-      const targetEl = target instanceof Element ? target : null;
+      const targetEl = target.nodeType === 1 ? (target as Element) : target.parentElement;
       if (!targetEl?.closest('.cad-ltype-wrap, .cad-ltype-popover')) {
         this.root.querySelectorAll<HTMLElement>('.cad-ltype-popover').forEach((pop) => {
           pop.hidden = true;

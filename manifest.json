@@ -1,7 +1,7 @@
 {
   "id": "cad-lab",
   "name": "CAD-Lab",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "1.6.6",
   "description": "Turn notes into millimeter vector CAD drawings with auto-synced BOM tables, iPad + Apple Pencil sketching, DXF editing, and vector PDF export.",
   "author": "Alessandro Abrami",
